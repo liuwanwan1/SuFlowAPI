@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta http-equiv="X-Content-Type-Options" content="nosniff">
+<meta http-equiv="X-Frame-Options" content="DENY">
+<title>SuFlow API — 管理后台</title>
+<style>
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+/* ── Dark Theme (default) ── */
+:root {
+  --bg: #0f1117; --surface: #1a1d27; --surface2: #22263a; --border: #2a2e3f;
+  --text: #e1e4ed; --text2: #8b8fa3; --accent: #7c5cfc; --accent2: #9b7efd;
+  --green: #34d399; --red: #f87171; --yellow: #fbbf24; --orange: #fb923c;
+  --green-bg: rgba(52,211,153,.15); --red-bg: rgba(248,113,113,.15);
+  --yellow-bg: rgba(251,191,36,.15); --accent-bg: rgba(124,92,252,.15);
+  --hover-row: rgba(255,255,255,.015); --overlay: rgba(0,0,0,.6);
+  --btn-primary-text: #fff; --input-bg: var(--surface2);
+  --radius: 10px; --radius-sm: 6px;
+}
+
+/* ── Light Theme ── */
+:root[data-theme="light"] {
+  --bg: #f5f6fa; --surface: #ffffff; --surface2: #f0f1f5; --border: #e0e2ea;
+  --text: #1a1d2e; --text2: #6b7085; --accent: #6d4de0; --accent2: #8568f0;
+  --green: #059669; --red: #dc2626; --yellow: #d97706; --orange: #ea580c;
+  --green-bg: rgba(5,150,105,.1); --red-bg: rgba(220,38,38,.08);
+  --yellow-bg: rgba(217,119,6,.1); --accent-bg: rgba(109,77,224,.1);
+  --hover-row: rgba(0,0,0,.02); --overlay: rgba(0,0,0,.3);
+  --btn-primary-text: #fff; --input-bg: var(--surface2);
+}
+
+body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; transition: background .25s, color .25s; }
+a { color: var(--accent2); }
+
+/* Login */
+#login-screen { display: flex; align-items: center; justify-content: center; min-height: 100vh; }
+.login-card { background: var(--surface); padding: 40px; border-radius: var(--radius); width: 400px; max-width: 90vw; border: 1px solid var(--border); }
+.login-card h1 { font-size: 1.5rem; margin-bottom: 8px; }
+.login-card p { color: var(--text2); margin-bottom: 24px; font-size: .9rem; }
+.login-card input { width: 100%; padding: 12px 16px; background: var(--input-bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-size: .95rem; margin-bottom: 16px; }
+.login-card button { width: 100%; padding: 12px; background: var(--accent); color: var(--btn-primary-text); border: none; border-radius: var(--radius-sm); font-size: .95rem; cursor: pointer; font-weight: 600; }
+.login-card button:hover { background: var(--accent2); }
+.login-error { color: var(--red); font-size: .85rem; margin-top: 8px; display: none; }
+
+/* App Layout */
+#app { display: none; }
+header { background: var(--surface); border-bottom: 1px solid var(--border); padding: 0 24px; display: flex; align-items: center; height: 56px; gap: 32px; }
+header h1 { font-size: 1.1rem; font-weight: 700; }
+header h1 span { color: var(--accent2); }
+nav { display: flex; gap: 4px; }
+nav button { padding: 8px 18px; background: none; border: none; color: var(--text2); font-size: .9rem; cursor: pointer; border-radius: var(--radius-sm); transition: .15s; }
+nav button:hover { color: var(--text); background: var(--surface2); }
+nav button.active { color: var(--accent2); background: var(--surface2); }
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+.header-right button { padding: 6px 14px; background: var(--surface2); border: 1px solid var(--border); color: var(--text2); font-size: .8rem; border-radius: var(--radius-sm); cursor: pointer; }
+main { max-width: 1100px; margin: 0 auto; padding: 32px 24px; }
+section { display: none; }
+section.active { display: block; }
+
+/* Cards */
+.stats-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px; }
+.stat-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; }
+.stat-card .label { font-size: .8rem; color: var(--text2); margin-bottom: 6px; text-transform: uppercase; letter-spacing: .5px; }
+.stat-card .value { font-size: 1.8rem; font-weight: 700; }
+.stat-card .value.green { color: var(--green); }
+.stat-card .value.yellow { color: var(--yellow); }
+
+/* Tables */
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+.card-header { display: flex; align-items: center; justify-content: space-between; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+.card-header h3 { font-size: .95rem; }
+table { width: 100%; border-collapse: collapse; font-size: .88rem; }
+th { text-align: left; padding: 10px 20px; color: var(--text2); font-weight: 500; font-size: .78rem; text-transform: uppercase; letter-spacing: .5px; background: var(--surface2); }
+td { padding: 12px 20px; border-top: 1px solid var(--border); }
+tr:hover td { background: var(--hover-row); }
+.badge { display: inline-block; padding: 2px 10px; border-radius: 20px; font-size: .75rem; font-weight: 600; }
+.badge.on { background: var(--green-bg); color: var(--green); }
+.badge.off { background: var(--red-bg); color: var(--red); }
+.badge.provider { background: var(--accent-bg); color: var(--accent2); }
+.badge.warn { background: var(--yellow-bg); color: var(--yellow); }
+code { background: var(--surface2); padding: 2px 8px; border-radius: 4px; font-size: .82rem; }
+
+/* Buttons */
+.btn { padding: 8px 16px; border: none; border-radius: var(--radius-sm); font-size: .85rem; cursor: pointer; font-weight: 500; transition: .15s; }
+.btn-sm { padding: 5px 12px; font-size: .78rem; }
+.btn-primary { background: var(--accent); color: var(--btn-primary-text); }
+.btn-primary:hover { background: var(--accent2); }
+.btn-danger { background: var(--red-bg); color: var(--red); }
+.btn-danger:hover { background: var(--red-bg); filter: brightness(1.2); }
+.btn-ghost { background: transparent; color: var(--text2); border: 1px solid var(--border); }
+.btn-ghost:hover { background: var(--surface2); color: var(--text); }
+.btn-green { background: var(--green-bg); color: var(--green); }
+.btn-green:hover { background: var(--green-bg); filter: brightness(1.2); }
+.btn-row { display: flex; gap: 6px; }
+
+/* Modal */
+.modal-overlay { display: none; position: fixed; inset: 0; background: var(--overlay); z-index: 100; align-items: center; justify-content: center; }
+.modal-overlay.show { display: flex; }
+.modal { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 28px; width: 440px; max-width: 90vw; max-height: 90vh; overflow-y: auto; }
+.modal h2 { font-size: 1.1rem; margin-bottom: 20px; }
+.modal label { display: block; font-size: .82rem; color: var(--text2); margin-bottom: 4px; margin-top: 12px; }
+.modal input, .modal select { width: 100%; padding: 10px 14px; background: var(--input-bg); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text); font-size: .9rem; }
+.modal input:focus, .modal select:focus { outline: none; border-color: var(--accent); }
+.modal-actions { display: flex; gap: 10px; margin-top: 20px; justify-content: flex-end; }
+.modal-hint { font-size: .78rem; color: var(--text2); margin-top: 4px; }
+
+/* Toast */
+.toast { position: fixed; top: 20px; right: 20px; padding: 12px 20px; border-radius: var(--radius-sm); font-size: .85rem; z-index: 200; animation: slideIn .3s ease; display: none; }
+.toast.show { display: block; }
+.toast.success { background: var(--green-bg); border: 1px solid var(--green); color: var(--green); }
+.toast.error { background: var(--red-bg); border: 1px solid var(--red); color: var(--red); }
+@keyframes slideIn { from { transform: translateX(100%); opacity: 0; } to { transform: translateX(0); opacity: 1; } }
+
+/* Theme toggle */
+.theme-toggle { display: flex; align-items: center; gap: 6px; cursor: pointer; padding: 6px 12px; background: var(--surface2); border: 1px solid var(--border); border-radius: var(--radius-sm); color: var(--text2); font-size: .8rem; user-select: none; }
+.theme-toggle:hover { color: var(--text); }
+.theme-toggle svg { width: 16px; height: 16px; fill: currentColor; }
+
+.spacer { height: 24px; }
+.empty { text-align: center; padding: 40px; color: var(--text2); }
+
+/* ── Dashboard Enhancements ── */
+.dash-welcome { display: flex; align-items: center; gap: 16px; margin-bottom: 24px; }
+.dash-welcome-icon { width: 44px; height: 44px; border-radius: 12px; background: linear-gradient(135deg, var(--accent), var(--accent2)); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+.dash-welcome-icon svg { width: 24px; height: 24px; }
+.dash-welcome-text h2 { font-size: 1.25rem; font-weight: 700; margin-bottom: 2px; }
+.dash-welcome-text p { font-size: .82rem; color: var(--text2); }
+
+/* Status bar */
+.status-bar { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; padding: 14px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 24px; position: relative; overflow: hidden; }
+.status-item { display: flex; align-items: center; gap: 8px; font-size: .82rem; }
+.status-dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; animation: pulse-dot 2s infinite; }
+.status-dot.green { background: var(--green); box-shadow: 0 0 6px var(--green); }
+.status-dot.yellow { background: var(--yellow); box-shadow: 0 0 6px var(--yellow); }
+.status-dot.red { background: var(--red); box-shadow: 0 0 6px var(--red); }
+@keyframes pulse-dot { 0%,100%{opacity:1}50%{opacity:.5} }
+
+/* Refresh flash bar — 刷新时闪一下 */
+.refresh-flow-bar {
+  position: absolute;
+  bottom: 0; left: 0;
+  width: 100%; height: 3px;
+  border-radius: 0 0 var(--radius) var(--radius);
+  overflow: hidden;
+  background: transparent;
+}
+
+/* 默认隐藏 */
+.rf-stream { display: none; }
+
+/* 触发时显示并播放扫光 */
+.refresh-flow-bar.active .rf-stream {
+  display: block;
+}
+.rf-stream::after {
+  content: '';
+  position: absolute;
+  top: -2px; left: -100%;
+  width: 60%; height: calc(100% + 4px);
+  background: linear-gradient(
+    90deg,
+    transparent 0%,
+    transparent 25%,
+    rgba(155,126,253,.35) 45%,
+    var(--accent2) 65%,
+    #fff 80%,
+    rgba(255,255,255,.85) 95%,
+    transparent 100%
+  );
+  filter: blur(1.2px);
+  animation: flash-sweep 1.4s cubic-bezier(.22,1,.36,1) forwards;
+  box-shadow: 0 0 10px var(--accent2), 0 0 24px rgba(124,92,252,.4), -15px 0 12px rgba(155,126,253,.15);
+}
+
+@keyframes flash-sweep {
+  0%   { left: -60%; opacity: 0; }
+  5%   { opacity: 1; }
+  85%  { opacity: 1; }
+  100% { left: 110%; opacity: 0; }
+}
+
+/* Mini chart bars */
+.dash-grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 24px; align-items: stretch; }
+.dash-section-title { font-size: .85rem; font-weight: 600; color: var(--text2); margin-bottom: 12px; text-transform: uppercase; letter-spacing: .5px; }
+
+/* Provider health — 卡片 + 迷你曲线图 */
+.provider-health { padding: 16px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-height: 180px; box-sizing: border-box; display: flex; flex-direction: column; }
+.ph-row { display: flex; align-items: center; gap: 14px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.ph-row:last-child { border-bottom: none; padding-bottom: 0; }
+.ph-row:first-child { padding-top: 0; }
+.ph-info { min-width: 0; flex: 1; }
+.ph-name { font-size: .82rem; font-weight: 600; margin-bottom: 4px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.ph-meta { display: flex; align-items: center; gap: 8px; font-size: .72rem; color: var(--text2); }
+/* 迷你曲线图 */
+.ph-spark { width: 80px; height: 28px; flex-shrink: 0; position: relative; }
+.ph-spark svg { width: 100%; height: 100%; overflow: visible; }
+.ph-spark path.fill-area {
+  fill: rgba(124,92,252,.12);
+}
+.ph-spark path.line-stroke {
+  fill: none;
+  stroke-width: 1.5;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.ph-spark circle.dot {
+  r: 3;
+  fill: var(--surface);
+  stroke-width: 1.5;
+}
+/* 状态颜色 */
+.ph-spark .ok .line-stroke,
+.ph-spark .ok .dot { stroke: var(--green); }
+.ph-spark .mid .line-stroke,
+.ph-spark .mid .dot { stroke: var(--yellow); }
+.ph-spark .high .line-stroke,
+.ph-spark .high .dot { stroke: var(--red); }
+.ph-pct { font-size: .78rem; font-weight: 700; width: 36px; text-align: right; flex-shrink: 0; }
+.ph-pct.ok { color: var(--green); }
+.ph-pct.mid { color: var(--yellow); }
+.ph-pct.high { color: var(--red); }
+
+/* Recent alerts mini */
+.recent-alerts { padding: 16px 20px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); min-height: 180px; box-sizing: border-box; display: flex; flex-direction: column; }
+.alert-mini { display: flex; align-items: flex-start; gap: 10px; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.alert-mini:last-child { border-bottom: none; padding-bottom: 0; }
+.alert-mini:first-child { padding-top: 0; }
+.alert-sev-dot { width: 7px; height: 7px; border-radius: 50%; margin-top: 5px; flex-shrink: 0; }
+.alert-sev-dot.critical { background: var(--red); }
+.alert-sev-dot.warn { background: var(--yellow); }
+.alert-mini-body { flex: 1; min-width: 0; }
+.alert-mini-rule { font-size: .78rem; font-weight: 600; margin-bottom: 2px; }
+.alert-mini-msg { font-size: .78rem; color: var(--text2); line-height: 1.4; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.alert-mini-time { font-size: .72rem; color: var(--text2); flex-shrink: 0; }
+
+/* Quick actions */
+.quick-actions { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 24px; }
+.qa-btn { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 18px 12px; background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); cursor: pointer; transition: .15s; text-decoration: none; color: var(--text); }
+.qa-btn:hover { border-color: var(--accent); background: var(--surface2); transform: translateY(-2px); }
+.qa-btn svg { width: 22px; height: 22px; stroke: var(--accent2); fill: none; }
+.qa-btn span { font-size: .8rem; font-weight: 500; }
+
+/* Usage sparkline */
+.usage-spark { display: flex; align-items: flex-end; gap: 3px; height: 36px; padding: 4px 0; }
+.spark-bar { flex: 1; background: var(--accent2); border-radius: 2px 2px 0 0; min-width: 3px; transition: height .4s ease; opacity: .7; }
+.spark-bar:hover { opacity: 1; }
+
+/* Stat card enhanced */
+.stat-card-enhanced { position: relative; overflow: hidden; }
+.stat-card-enhanced::after { content:''; position:absolute; top:-20px; right:-20px; width:60px; height:60px; border-radius:50%; background:currentColor; opacity:.05; }
+.stat-trend { font-size: .72rem; margin-top: 4px; }
+.stat-trend.up { color: var(--green); }
+.stat-trend.down { color: var(--red); }
+
+@media (max-width: 800px) {
+  .dash-grid-2 { grid-template-columns: 1fr; }
+  .quick-actions { grid-template-columns: repeat(2, 1fr); }
+}
+</style>
+</head>
+<body>
+
+<!-- Login -->
+<div id="login-screen">
+  <div class="login-card">
+    <h1>SuFlow API <span style="font-weight:400;color:var(--text2)">管理后台</span></h1>
+    <p>输入管理员 API Key 登录</p>
+    <form onsubmit="doLogin(); return false;">
+      <input type="password" id="login-key" placeholder="Admin API Key" autofocus>
+      <button type="submit">登 录</button>
+    </form>
+    <p class="login-error" id="login-error">Key 无效，请重试</p>
+  </div>
+</div>
+
+<!-- App -->
+<div id="app">
+  <header>
+    <h1>SuFlow <span>API</span></h1>
+    <nav>
+      <button class="active" data-tab="dashboard" onclick="switchTab('dashboard')" aria-selected="true">总览</button>
+      <button data-tab="provider-keys" onclick="switchTab('provider-keys')" aria-selected="false">真 Key</button>
+      <button data-tab="user-keys" onclick="switchTab('user-keys')" aria-selected="false">用户 Key</button>
+      <button data-tab="usage" onclick="switchTab('usage')" aria-selected="false">用量</button>
+      <button data-tab="alerts" onclick="switchTab('alerts')" aria-selected="false">告警<span id="alert-badge" style="display:none;background:var(--red);color:var(--btn-primary-text);padding:1px 6px;border-radius:10px;font-size:.7rem;margin-left:4px;">0</span></button>
+    </nav>
+    <div class="header-right">
+      <div class="theme-toggle" id="theme-toggle" onclick="toggleTheme()" title="切换浅色/深色模式">
+        <svg id="theme-icon-dark" viewBox="0 0 24 24"><path d="M21 12.79A9 9 0 1 1 11.21 3a7 7 0 0 0 9.79 9.79z"/></svg>
+        <svg id="theme-icon-light" viewBox="0 0 24 24" style="display:none"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="12" y1="21" x2="12" y2="23" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="1" y1="12" x2="3" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="21" y1="12" x2="23" y2="12" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+        <span id="theme-label">浅色</span>
+      </div>
+      <button onclick="doLogout()">退出</button>
+    </div>
+  </header>
+  <main>
+
+    <!-- Dashboard -->
+    <section id="tab-dashboard" class="active">
+      <!-- Welcome -->
+      <div class="dash-welcome">
+        <div class="dash-welcome-icon">
+          <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
+        </div>
+        <div class="dash-welcome-text">
+          <h2>控制台</h2>
+          <p id="dash-greeting">正在加载...</p>
+        </div>
+      </div>
+
+      <!-- Status Bar -->
+      <div class="status-bar" id="dash-status-bar">
+        <div class="status-item"><span class="status-dot green"></span><span>服务运行中</span></div>
+        <div class="status-item" id="dash-enc-status">加密状态: 检测中...</div>
+        <div class="status-item" id="dash-uptime">运行时间: --</div>
+        <div class="status-item" style="margin-left:auto;color:var(--text2);font-size:.75rem" id="dash-last-update">--</div>
+        <div class="refresh-flow-bar" id="refresh-flow"><div class="rf-stream"></div></div>
+      </div>
+
+      <!-- Stats Grid (6 cards) -->
+      <div class="stats-grid" id="dashboard-stats"></div>
+
+      <!-- Quick Actions -->
+      <div class="dash-section-title">快速操作</div>
+      <div class="quick-actions">
+        <a class="qa-btn" onclick="switchTab('provider-keys')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/></svg>
+          <span>管理真 Key</span>
+        </a>
+        <a class="qa-btn" onclick="switchTab('user-keys')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87m0 0a4 4 0 0 1-7.74 0M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>用户 Key</span>
+        </a>
+        <a class="qa-btn" onclick="switchTab('usage')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M18 20V10M12 20V4M6 20v-6"/><path d="M2 20h20"/></svg>
+          <span>用量分析</span>
+        </a>
+        <a class="qa-btn" onclick="switchTab('alerts')">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+          <span>告警中心</span>
+        </a>
+      </div>
+
+      <!-- Two-column: Provider Health + Recent Alerts -->
+      <div class="dash-grid-2">
+        <div>
+          <div class="dash-section-title">
+            <svg style="width:14px;height:14px;vertical-align:-2px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:inline-block" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
+            Provider 健康度
+          </div>
+          <div class="provider-health" id="dash-provider-health">
+            <p style="color:var(--text2);font-size:.82rem;text-align:center;padding:20px 0">加载中...</p>
+          </div>
+        </div>
+        <div>
+          <div class="dash-section-title">
+            <svg style="width:14px;height:14px;vertical-align:-2px;margin-right:4px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;display:inline-block" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+            最近告警
+          </div>
+          <div class="recent-alerts" id="dash-recent-alerts">
+            <p style="color:var(--text2);font-size:.82rem;text-align:center;padding:20px 0">加载中...</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Provider Keys -->
+    <section id="tab-provider-keys">
+      <div class="card">
+        <div class="card-header">
+          <h3>Provider Keys（真 Key）</h3>
+          <button class="btn btn-primary" onclick="showProviderModal()">+ 添加真 Key</button>
+        </div>
+        <table><thead><tr><th>标签</th><th>Provider</th><th>RPM 限制</th><th>当前 RPM</th><th>总请求</th><th>状态</th><th>操作</th></tr></thead><tbody id="provider-table"></tbody></table>
+      </div>
+    </section>
+
+    <!-- User Keys -->
+    <section id="tab-user-keys">
+      <div class="card">
+        <div class="card-header">
+          <h3>用户 Key（分发给最终用户）</h3>
+          <button class="btn btn-primary" onclick="showUserKeyModal()">+ 生成用户 Key</button>
+        </div>
+        <table><thead><tr><th>标签</th><th>Key</th><th>Provider</th><th>今日用量</th><th>日限额</th><th>月限额</th><th>状态</th><th>操作</th></tr></thead><tbody id="userkey-table"></tbody></table>
+      </div>
+    </section>
+
+    <!-- Usage -->
+    <section id="tab-usage">
+      <div class="stats-grid" id="usage-stats"></div>
+      <div class="spacer"></div>
+      <div class="card">
+        <div class="card-header"><h3>Provider Key 用量</h3></div>
+        <table><thead><tr><th>Key</th><th>RPM</th><th>5min均值</th><th>今日 Token</th><th>错误率</th><th>平均延迟</th></tr></thead><tbody id="usage-provider-table"></tbody></table>
+      </div>
+      <div class="spacer"></div>
+      <div class="card">
+        <div class="card-header"><h3>用户 Key 用量</h3></div>
+        <table><thead><tr><th>Key</th><th>RPM</th><th>今日 Token</th><th>错误率</th><th>平均延迟</th></tr></thead><tbody id="usage-user-table"></tbody></table>
+      </div>
+    </section>
+
+    <!-- Alerts -->
+    <section id="tab-alerts">
+      <div class="card">
+        <div class="card-header">
+          <h3>异常告警</h3>
+          <button class="btn btn-sm btn-ghost" onclick="loadAlerts()">刷新</button>
+        </div>
+        <table><thead><tr><th>时间</th><th>Key</th><th>规则</th><th>严重度</th><th>详情</th><th>操作</th></tr></thead><tbody id="alerts-table"></tbody></table>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast" role="alert" aria-live="polite"></div>
+
+<!-- Provider Key Modal -->
+<div class="modal-overlay" id="provider-modal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h2 id="provider-modal-title">添加真 Key</h2>
+    <input type="hidden" id="provider-edit-id">
+    <label>标签</label><input id="provider-label" placeholder="例如：DeepSeek 主号">
+    <label>Provider</label><select id="provider-provider"><option value="openai">OpenAI</option><option value="deepseek">DeepSeek</option><option value="claude">Claude</option><option value="zhipu">智谱</option><option value="moonshot">Moonshot</option><option value="qwen">通义千问</option><option value="other">其他</option></select>
+    <label>API Key</label><input id="provider-key" placeholder="sk-...">
+    <label>Base URL（可选）</label><input id="provider-base-url" placeholder="留空使用默认">
+    <label>RPM 限制</label><input id="provider-rpm" type="number" value="60" min="1">
+    <label>TPM 限制</label><input id="provider-tpm" type="number" value="100000" min="1">
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeProviderModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveProvider()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- User Key Modal -->
+<div class="modal-overlay" id="userkey-modal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h2>生成用户 Key</h2>
+    <label>标签</label><input id="userkey-label" placeholder="例如：小明">
+    <label>允许的 Provider（逗号分隔，留空=全部）</label><input id="userkey-providers" placeholder="deepseek, openai">
+    <label>每日 Token 限额</label><input id="userkey-daily" type="number" value="1000000" min="1">
+    <p class="modal-hint">100 万 token ≈ 3000~5000 次对话</p>
+    <label>每月 Token 限额</label><input id="userkey-monthly" type="number" value="10000000" min="1">
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeUserKeyModal()">取消</button>
+      <button class="btn btn-primary" onclick="createUserKey()">生成</button>
+    </div>
+  </div>
+</div>
+
+<!-- User Key Edit Modal -->
+<div class="modal-overlay" id="userkey-edit-modal">
+  <div class="modal" role="dialog" aria-modal="true">
+    <h2>编辑用户 Key</h2>
+    <input type="hidden" id="userkey-edit-id">
+    <label>标签</label><input id="userkey-edit-label" placeholder="例如：小明">
+    <label>允许的 Provider（逗号分隔，留空=全部）</label><input id="userkey-edit-providers" placeholder="deepseek, openai">
+    <label>每日 Token 限额</label><input id="userkey-edit-daily" type="number" min="1">
+    <label>每月 Token 限额</label><input id="userkey-edit-monthly" type="number" min="1">
+    <div class="modal-actions">
+      <button class="btn btn-ghost" onclick="closeUserKeyEditModal()">取消</button>
+      <button class="btn btn-primary" onclick="saveUserKey()">保存</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── Theme ──
+function getTheme() { return localStorage.getItem('suflow_theme') || 'dark'; }
+function applyTheme(theme) {
+  document.documentElement.setAttribute('data-theme', theme);
+  const darkIcon = document.getElementById('theme-icon-dark');
+  const lightIcon = document.getElementById('theme-icon-light');
+  const label = document.getElementById('theme-label');
+  if (darkIcon && lightIcon && label) {
+    darkIcon.style.display = theme === 'dark' ? '' : 'none';
+    lightIcon.style.display = theme === 'light' ? '' : 'none';
+    label.textContent = theme === 'dark' ? '浅色' : '深色';
+  }
+}
+function toggleTheme() {
+  const next = getTheme() === 'dark' ? 'light' : 'dark';
+  localStorage.setItem('suflow_theme', next);
+  applyTheme(next);
+}
+applyTheme(getTheme());
+
+// 登录失败限速
+const LOGIN_MAX_ATTEMPTS = 5;
+const LOGIN_LOCKOUT_MS = 60000; // 1 分钟锁定
+
+function getLoginAttempts() {
+    const data = sessionStorage.getItem('suflow_login_attempts');
+    if (!data) return { count: 0, lockout_until: 0 };
+    try { return JSON.parse(data); } catch { return { count: 0, lockout_until: 0 }; }
+}
+
+function recordLoginFailure() {
+    const attempts = getLoginAttempts();
+    attempts.count += 1;
+    if (attempts.count >= LOGIN_MAX_ATTEMPTS) {
+        attempts.lockout_until = Date.now() + LOGIN_LOCKOUT_MS;
+    }
+    sessionStorage.setItem('suflow_login_attempts', JSON.stringify(attempts));
+}
+
+function isLoginLockedOut() {
+    const attempts = getLoginAttempts();
+    if (attempts.lockout_until && Date.now() < attempts.lockout_until) {
+        return Math.ceil((attempts.lockout_until - Date.now()) / 1000);
+    }
+    if (attempts.lockout_until && Date.now() >= attempts.lockout_until) {
+        sessionStorage.removeItem('suflow_login_attempts');
+    }
+    return 0;
+}
+
+function getApiKey() { return sessionStorage.getItem('suflow_admin_key') || ''; }
+const BASE = '';
+
+function headers() { return { 'Authorization': `Bearer ${getApiKey()}`, 'Content-Type': 'application/json' }; }
+
+// 安全的 API 请求封装
+function api(url, opts = {}) {
+  return fetch(url, { ...opts, headers: headers() })
+    .then(r => {
+      if (!r.ok) return r.text().then(t => { try { return Promise.reject(JSON.parse(t)); } catch { return Promise.reject({error:{message:t}}); } });
+      return r.json();
+    });
+}
+
+// ── Auth ──
+function doLogin() {
+  const lockoutSeconds = isLoginLockedOut();
+  if (lockoutSeconds > 0) {
+    document.getElementById('login-error').textContent = `登录尝试过多，请 ${lockoutSeconds} 秒后重试`;
+    document.getElementById('login-error').style.display = 'block';
+    return;
+  }
+  const key = document.getElementById('login-key').value.trim();
+  if (!key) return;
+  fetch('/admin/health', { headers: { 'Authorization': `Bearer ${key}` } })
+    .then(r => { if (!r.ok) throw new Error('auth'); sessionStorage.setItem('suflow_admin_key', key); location.reload(); })
+    .catch(() => { recordLoginFailure(); document.getElementById('login-error').textContent = '认证失败，请检查 Key'; document.getElementById('login-error').style.display = 'block'; });
+}
+function doLogout() { sessionStorage.removeItem('suflow_admin_key'); location.reload(); }
+
+if (getApiKey()) {
+  fetch('/admin/health', { headers: headers() })
+    .then(r => { if (r.ok) showApp(); else sessionStorage.removeItem('suflow_admin_key'); })
+    .catch(() => { sessionStorage.removeItem('suflow_admin_key'); });
+}
+
+function showApp() {
+  document.getElementById('login-screen').style.display = 'none';
+  document.getElementById('app').style.display = 'block';
+  loadDashboard();
+}
+
+// ── Tabs ──
+function switchTab(name) {
+  document.querySelectorAll('nav button').forEach(b => { b.classList.remove('active'); b.setAttribute('aria-selected', 'false'); });
+  const activeBtn = document.querySelector(`[data-tab="${name}"]`);
+  activeBtn.classList.add('active');
+  activeBtn.setAttribute('aria-selected', 'true');
+  document.querySelectorAll('main section').forEach(s => s.classList.remove('active'));
+  document.getElementById(`tab-${name}`).classList.add('active');
+  if (name === 'dashboard') loadDashboard();
+  else if (name === 'provider-keys') loadProviderKeys();
+  else if (name === 'user-keys') loadUserKeys();
+  else if (name === 'usage') loadUsage();
+  else if (name === 'alerts') loadAlerts();
+}
+
+// ── Toast ──
+function toast(msg, type='success') {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = `toast ${type} show`;
+  setTimeout(() => t.classList.remove('show'), 3000);
+}
+
+// ── Dashboard ──
+let _dashStartTime = Date.now();
+let _serverStartTime = null; // 服务器启动时间（从 health API 获取）
+let _dashRefreshTimer = null;
+const DASH_REFRESH_INTERVAL = 5000; // 5秒自动刷新
+
+function loadDashboard() {
+  if (!_dashStartTime) _dashStartTime = Date.now();
+
+  // 刷新瞬间：闪一下流光
+  const flowBar = document.getElementById('refresh-flow');
+  if (flowBar) {
+    flowBar.classList.remove('active');
+    void flowBar.offsetWidth;
+    flowBar.classList.add('active');
+    // 动画播完自动隐藏（1.4s + 缓冲）
+    setTimeout(() => { if (flowBar) flowBar.classList.remove('active'); }, 1500);
+  }
+
+  // Greeting
+  const hour = new Date().getHours();
+  let greet = '晚上好';
+  if (hour < 6) greet = '夜深了';
+  else if (hour < 12) greet = '上午好';
+  else if (hour < 14) greet = '中午好';
+  else if (hour < 18) greet = '下午好';
+  document.getElementById('dash-greeting').textContent = `${greet}，今天是 ${new Date().toLocaleDateString('zh-CN',{weekday:'long',month:'long',day:'numeric'})}`;
+
+  // Uptime
+  function fmtUptime(ms) {
+    const s = Math.floor(ms / 1000);
+    if (s < 60) return `${s}秒`;
+    const m = Math.floor(s / 60);
+    if (m < 60) return `${m}分钟`;
+    const h = Math.floor(m / 60);
+    if (h < 24) return `${h}小时${m%60}分`;
+    const d = Math.floor(h / 24);
+    return `${d}天${h%24}小时`;
+  }
+  // 优先使用服务器 uptime，否则显示页面已打开时长
+  const uptimeEl = document.getElementById('dash-uptime');
+  if (_serverStartTime) {
+    uptimeEl.textContent = `运行时间: ${fmtUptime(Date.now() - _serverStartTime)}`;
+  } else {
+    uptimeEl.textContent = `页面已打开: ${fmtUptime(Date.now() - _dashStartTime)}`;
+  }
+
+  // Last update time
+  document.getElementById('dash-last-update').textContent = `最后更新: ${new Date().toLocaleTimeString('zh-CN')}`;
+
+  // Parallel data loading
+  Promise.all([
+    api('/admin/health').catch(() => null),
+    api('/admin/keys').catch(() => ({ keys: [], active_keys: 0 })),
+    api('/admin/user-keys').catch(() => ({ keys: [] })),
+    api('/admin/usage').catch(() => null),
+    api('/admin/alerts').catch(() => ({ active_count: 0, alerts: [] })),
+  ]).then(([health, pk, uk, usage, alerts]) => {
+
+    // 尝试从 health API 获取服务器启动时间
+    if (health?.started_at) {
+      _serverStartTime = new Date(health.started_at + 'Z').getTime();
+    } else if (health?.uptime_seconds) {
+      _serverStartTime = Date.now() - health.uptime_seconds * 1000;
+    }
+    // 更新 uptime 显示
+    const uptimeEl2 = document.getElementById('dash-uptime');
+    if (_serverStartTime) {
+      uptimeEl2.textContent = `运行时间: ${fmtUptime(Date.now() - _serverStartTime)}`;
+    }
+
+    // ── Stats Grid (6 cards) ──
+    const grid = document.getElementById('dashboard-stats');
+    const totalReq = usage?.total_requests_today || 0;
+    const totalTok = usage?.total_tokens_today || 0;
+
+    grid.innerHTML = `
+      <div class="stat-card stat-card-enhanced"><div class="label">真 Key 总数</div><div class="value green">${esc((pk.keys||[]).length)}</div></div>
+      <div class="stat-card stat-card-enhanced"><div class="label">活跃真 Key</div><div class="value">${esc(pk.active_keys||0)}</div></div>
+      <div class="stat-card stat-card-enhanced"><div class="label">用户 Key</div><div class="value yellow">${esc((uk.keys||[]).length)}</div></div>
+      <div class="stat-card stat-card-enhanced"><div class="label">活跃用户 Key</div><div class="value">${esc((uk.keys||[]).filter(k=>k.enabled).length)}</div></div>
+      <div class="stat-card stat-card-enhanced"><div class="label">今日请求</div><div class="value" style="color:var(--accent2)">${esc(totalReq.toLocaleString())}</div><div class="stat-trend up">API 调用</div></div>
+      <div class="stat-card stat-card-enhanced"><div class="label">今日 Token</div><div class="value" style="color:var(--orange)">${esc(totalTok.toLocaleString())}</div><div class="stat-trend up">消耗量</div></div>
+    `;
+
+    // ── Status Bar: Encryption ──
+    if (health?.encryption) {
+      const enc = health.encryption;
+      const el = document.getElementById('dash-enc-status');
+      if (enc.legacy_encrypted > 0) {
+        el.innerHTML = `<span class="status-dot yellow"></span>加密: ${esc(enc.envelope_encrypted)} 已升级, ${esc(enc.legacy_encrypted)} 待迁移`;
+      } else {
+        el.innerHTML = `<span class="status-dot green"></span>加密: 全部 ${esc(enc.total_keys)} Key 已加密 (v${esc(enc.current_kek_version)})`;
+      }
+    }
+
+    // ── Provider Health（SVG 迷你曲线图 + 卡片样式）──
+    const phEl = document.getElementById('dash-provider-health');
+    const providers = pk?.keys || [];
+    if (!providers.length) {
+      phEl.innerHTML = '<div style="color:var(--text2);font-size:.82rem;text-align:center;padding:20px 0;flex:1;display:flex;align-items:center;justify-content:center">暂无 Provider 数据</div>';
+    } else {
+      phEl.innerHTML = providers.map(k => {
+        const rpm = k.stats?.current_rpm || 0;
+        const limit = k.rpm_limit || 1;
+        const pct = Math.min(100, Math.round(rpm / limit * 100));
+        const cls = pct > 80 ? 'high' : pct > 50 ? 'mid' : 'ok';
+        // 生成平滑曲线数据
+        const svg = _genSparkSVG(pct, cls);
+        return `
+          <div class="ph-row">
+            <div class="ph-info">
+              <div class="ph-name" title="${esc(k.label)}">${esc(k.label)}</div>
+              <div class="ph-meta"><span>${esc(k.provider)}</span><span>RPM ${esc(rpm)}/${esc(limit)}</span></div>
+            </div>
+            <div class="ph-spark">${svg}</div>
+            <div class="ph-pct ${cls}">${pct}%</div>
+          </div>`;
+      }).join('');
+    }
+
+    // ── Recent Alerts (max 4) ──
+    const alEl = document.getElementById('dash-recent-alerts');
+    const recent = (alerts?.alerts || []).slice(0, 4);
+    if (!recent.length) {
+      alEl.innerHTML = '<div style="color:var(--text2);font-size:.82rem;text-align:center;padding:20px 0;flex:1;display:flex;align-items:center;justify-content:center">暂无告警, 一切正常</div>';
+    } else {
+      const ruleMap = { rpm_spike:'RPM 飙升', high_error_rate:'高错误率', latency_spike:'延迟异常' };
+      alEl.innerHTML = recent.map(a => {
+        const ruleName = ruleMap[a.rule] || a.rule;
+        return `
+          <div class="alert-mini">
+            <span class="alert-sev-dot ${a.severity==='critical'?'critical':'warn'}"></span>
+            <div class="alert-mini-body">
+              <div class="alert-mini-rule">${ruleName}</div>
+              <div class="alert-mini-msg" title="${esc(a.message)}">${esc(a.message)}</div>
+            </div>
+            <span class="alert-mini-time">${fmtTimeAgo(a.detected_at)}</span>
+          </div>`;
+      }).join('');
+    }
+
+    // Update last refresh time after data loads
+    document.getElementById('dash-last-update').textContent = `最后更新: ${new Date().toLocaleTimeString('zh-CN')}`;
+  }).catch(() => {});
+}
+
+// 启动仪表盘自动刷新
+function startDashAutoRefresh() {
+  stopDashAutoRefresh();
+  _dashRefreshTimer = setInterval(() => {
+    const dashTab = document.getElementById('tab-dashboard');
+    if (dashTab && dashTab.classList.contains('active')) {
+      loadDashboard();
+    }
+  }, DASH_REFRESH_INTERVAL);
+}
+
+function stopDashAutoRefresh() {
+  if (_dashRefreshTimer) { clearInterval(_dashRefreshTimer); _dashRefreshTimer = null; }
+}
+
+// 在 showApp 中启动
+const _origShowApp = showApp;
+showApp = function() {
+  _origShowApp();
+  startDashAutoRefresh();
+};
+
+// 切换 tab 时，如果切到 dashboard 则立即刷新
+const _origSwitchTab = switchTab;
+switchTab = function(name) {
+  _origSwitchTab(name);
+  if (name === 'dashboard') loadDashboard();
+};
+
+function fmtTimeAgo(dtStr) {
+  try {
+    const d = new Date(dtStr + 'Z');
+    const diff = Date.now() - d.getTime();
+    if (diff < 60000) return '刚刚';
+    if (diff < 3600000) return Math.floor(diff / 60000) + '分钟前';
+    if (diff < 86400000) return Math.floor(diff / 3600000) + '小时前';
+    return Math.floor(diff / 86400000) + '天前';
+  } catch { return ''; }
+}
+
+// ── 迷你曲线图生成器 ──
+function _genSparkSVG(pct, cls) {
+  // 基于当前百分比生成一条平滑的模拟趋势线
+  const W = 80, H = 28, pad = 3;
+  const pts = 12; // 数据点数
+  const data = [];
+  for (let i = 0; i < pts; i++) {
+    // 以目标 pct 为中心，加随机波动，整体有轻微趋势
+    const base = pct * (0.3 + (i / pts) * 0.7); // 从低到高的基础
+    const noise = (Math.sin(i * 1.8 + pct * 0.1) * 8) + (Math.sin(i * 3.7 + pct * 2.3) * 3);
+    data.push(Math.max(2, Math.min(H - pad * 2, base * (H - pad * 2) / 100 + noise)));
+  }
+  // 确保最后一个点接近真实值
+  data[pts - 1] = Math.max(pad, Math.min(H - pad, pct * (H - pad * 2) / 100 + pad));
+
+  // 构建 Catmull-Rom 平滑曲线路径
+  function catmullRom(ptsArr) {
+    let d = `M ${pad},${H - ptsArr[0]}`;
+    for (let i = 0; i < ptsArr.length; i++) {
+      const p0 = ptsArr[Math.max(0, i - 1)];
+      const p1 = ptsArr[i];
+      const p2 = ptsArr[Math.min(ptsArr.length - 1, i + 1)];
+      const p3 = ptsArr[Math.min(ptsArr.length - 1, i + 2)];
+      const x = pad + (i / (ptsArr.length - 1)) * (W - pad * 2);
+      if (i === 0) continue;
+      const cp1x = x - (W - pad * 2) / (ptsArr.length - 1) * 0.4;
+      const cp1y = H - (p1 + (p1 - p0) * 0.2);
+      const cp2x = x - (W - pad * 2) / (ptsArr.length - 1) * 0.15;
+      const cp2y = H - (p1 + (p2 - p1) * 0.15);
+      d += ` C ${cp1x.toFixed(1)},${cp1y.toFixed(1)} ${cp2x.toFixed(1)},${cp2y.toFixed(1)} ${x.toFixed(1)},${(H - p1).toFixed(1)}`;
+    }
+    return d;
+  }
+
+  const linePath = catmullRom(data);
+  const lastX = pad + ((pts - 1) / (pts - 1)) * (W - pad * 2);
+  const lastY = H - data[pts - 1];
+
+  return `<svg viewBox="0 0 ${W} ${H}" class="${cls}" xmlns="http://www.w3.org/2000/svg">
+    <!-- 填充区域 -->
+    <path class="fill-area" d="${linePath} L ${lastX.toFixed(1)},${H - pad} L ${pad},${H - pad} Z"/>
+    <!-- 曲线 -->
+    <path class="line-stroke" d="${linePath}"/>
+    <!-- 当前值圆点 -->
+    <circle class="dot" cx="${lastX.toFixed(1)}" cy="${lastY.toFixed(1)}"/>
+  </svg>`;
+}
+
+// ── Provider Keys ──
+function loadProviderKeys() {
+  api('/admin/keys').then(d => {
+    const tbody = document.getElementById('provider-table');
+    if (!d.keys || !d.keys.length) { tbody.innerHTML = '<tr><td colspan="7" class="empty">暂无真 Key，点击右上角添加</td></tr>'; return; }
+    tbody.innerHTML = d.keys.map(k => `
+      <tr>
+        <td><strong>${esc(k.label)}</strong></td>
+        <td><span class="badge provider">${esc(k.provider)}</span></td>
+        <td>${esc(k.rpm_limit)}/min</td>
+        <td>${esc(k.stats.current_rpm)}</td>
+        <td>${esc(k.stats.total_requests.toLocaleString())}</td>
+        <td><span class="badge ${k.enabled?'on':'off'}">${k.enabled?'启用':'禁用'}</span></td>
+        <td>
+          <div class="btn-row">
+            <button class="btn btn-sm ${k.enabled?'btn-danger':'btn-green'}" onclick="toggleProvider('${k.id}',${k.enabled})">${k.enabled?'禁用':'启用'}</button>
+            <button class="btn btn-sm btn-ghost" onclick="editProvider('${k.id}')">编辑</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteProvider('${k.id}')">删除</button>
+          </div>
+        </td>
+      </tr>`).join('');
+  });
+}
+
+function showProviderModal(editId) {
+  document.getElementById('provider-modal').classList.add('show');
+  document.getElementById('provider-modal-title').textContent = editId ? '编辑真 Key' : '添加真 Key';
+  document.getElementById('provider-edit-id').value = editId || '';
+  if (editId) {
+    api('/admin/keys').then(d=>{
+      const k = d.keys.find(k=>k.id===editId);
+      if(k){ document.getElementById('provider-label').value=k.label; document.getElementById('provider-provider').value=k.provider; document.getElementById('provider-base-url').value=k.base_url||''; document.getElementById('provider-rpm').value=k.rpm_limit; document.getElementById('provider-tpm').value=k.tpm_limit; }
+    });
+  } else {
+    ['provider-label','provider-key','provider-base-url'].forEach(id=>document.getElementById(id).value='');
+    document.getElementById('provider-rpm').value=60; document.getElementById('provider-tpm').value=100000;
+  }
+}
+function closeProviderModal() { document.getElementById('provider-modal').classList.remove('show'); }
+function saveProvider() {
+  const body = {
+    label: document.getElementById('provider-label').value,
+    provider: document.getElementById('provider-provider').value,
+    key: document.getElementById('provider-key').value,
+    base_url: document.getElementById('provider-base-url').value || null,
+    rpm_limit: parseInt(document.getElementById('provider-rpm').value),
+    tpm_limit: parseInt(document.getElementById('provider-tpm').value),
+  };
+  if (!body.label || !body.key) return toast('请填写标签和 Key','error');
+  api('/admin/keys', { method:'POST', body:JSON.stringify(body) })
+    .then(() => { closeProviderModal(); loadProviderKeys(); toast('真 Key 已添加'); })
+    .catch(e => toast(e.error?.message || '请求失败', 'error'));
+}
+function toggleProvider(id, enabled) {
+  api(`/admin/keys/${id}`, { method:'PATCH', body:JSON.stringify({enabled:!enabled}) })
+    .then(() => { loadProviderKeys(); toast(enabled?'已禁用':'已启用'); }).catch(e => toast('操作失败', 'error'));
+}
+function editProvider(id) { showProviderModal(id); }
+function deleteProvider(id) {
+  if (!confirm('确定删除这个真 Key？')) return;
+  api(`/admin/keys/${id}`, { method:'DELETE' })
+    .then(() => { loadProviderKeys(); toast('已删除'); }).catch(e => toast('操作失败', 'error'));
+}
+
+// ── User Keys ──
+function loadUserKeys() {
+  api('/admin/user-keys').then(d => {
+    const tbody = document.getElementById('userkey-table');
+    if (!d.keys || !d.keys.length) { tbody.innerHTML = '<tr><td colspan="8" class="empty">暂无用户 Key，点击右上角生成</td></tr>'; return; }
+    tbody.innerHTML = d.keys.map(k => `
+      <tr>
+        <td><strong>${esc(k.label)}</strong></td>
+        <td><code>${esc(k.key_masked)}</code></td>
+        <td>${k.allowed_providers.length ? k.allowed_providers.map(p=>`<span class="badge provider">${esc(p)}</span>`).join(' ') : '<span class="badge warn">全部</span>'}</td>
+        <td>${esc(k.stats.today_tokens.toLocaleString())}</td>
+        <td>${esc(k.daily_token_limit.toLocaleString())}</td>
+        <td>${esc(k.monthly_token_limit.toLocaleString())}</td>
+        <td><span class="badge ${k.enabled?'on':'off'}">${k.enabled?'启用':'禁用'}</span></td>
+        <td>
+          <div class="btn-row">
+            <button class="btn btn-sm ${k.enabled?'btn-danger':'btn-green'}" onclick="toggleUserKey('${k.id}',${k.enabled})">${k.enabled?'禁用':'启用'}</button>
+            <button class="btn btn-sm btn-ghost" onclick="editUserKey('${k.id}')">编辑</button>
+            <button class="btn btn-sm btn-danger" onclick="deleteUserKey('${k.id}')">删除</button>
+          </div>
+        </td>
+      </tr>`).join('');
+  });
+}
+function showUserKeyModal() { document.getElementById('userkey-modal').classList.add('show'); }
+function closeUserKeyModal() { document.getElementById('userkey-modal').classList.remove('show'); }
+function createUserKey() {
+  const body = {
+    label: document.getElementById('userkey-label').value,
+    allowed_providers: document.getElementById('userkey-providers').value.split(',').map(s=>s.trim()).filter(Boolean),
+    daily_token_limit: parseInt(document.getElementById('userkey-daily').value),
+    monthly_token_limit: parseInt(document.getElementById('userkey-monthly').value),
+  };
+  if (!body.label) return toast('请填写标签','error');
+  api('/admin/user-keys', { method:'POST', body:JSON.stringify(body) })
+    .then(d => { closeUserKeyModal(); loadUserKeys(); toast(`用户 Key 已生成: ${d.key_masked}`); })
+    .catch(e => toast(e.error?.message || '请求失败', 'error'));
+}
+function toggleUserKey(id, enabled) {
+  api(`/admin/user-keys/${id}`, { method:'PATCH', body:JSON.stringify({enabled:!enabled}) })
+    .then(() => { loadUserKeys(); toast(enabled?'已禁用':'已启用'); }).catch(e => toast('操作失败', 'error'));
+}
+function editUserKey(id) {
+  api('/admin/user-keys').then(d => {
+    const k = d.keys.find(k => k.id === id);
+    if (!k) return;
+    document.getElementById('userkey-edit-id').value = id;
+    document.getElementById('userkey-edit-label').value = k.label || '';
+    document.getElementById('userkey-edit-providers').value = (k.allowed_providers || []).join(', ');
+    document.getElementById('userkey-edit-daily').value = k.daily_token_limit || '';
+    document.getElementById('userkey-edit-monthly').value = k.monthly_token_limit || '';
+    document.getElementById('userkey-edit-modal').classList.add('show');
+  }).catch(e => toast('加载失败', 'error'));
+}
+function closeUserKeyEditModal() { document.getElementById('userkey-edit-modal').classList.remove('show'); }
+function saveUserKey() {
+  const id = document.getElementById('userkey-edit-id').value;
+  const body = {};
+  const label = document.getElementById('userkey-edit-label').value.trim();
+  const daily = document.getElementById('userkey-edit-daily').value;
+  const monthly = document.getElementById('userkey-edit-monthly').value;
+  const providers = document.getElementById('userkey-edit-providers').value;
+  if (label) body.label = label;
+  if (daily) body.daily_token_limit = parseInt(daily);
+  if (monthly) body.monthly_token_limit = parseInt(monthly);
+  if (providers) body.allowed_providers = providers.split(',').map(s => s.trim()).filter(Boolean);
+  api(`/admin/user-keys/${id}`, { method:'PATCH', body:JSON.stringify(body) })
+    .then(() => { closeUserKeyEditModal(); loadUserKeys(); toast('已更新'); })
+    .catch(e => toast(e.error?.message || '请求失败', 'error'));
+}
+function deleteUserKey(id) {
+  if (!confirm('确定删除这个用户 Key？用户的 Key 将立即失效。')) return;
+  api(`/admin/user-keys/${id}`, { method:'DELETE' })
+    .then(() => { loadUserKeys(); toast('已删除'); }).catch(e => toast('操作失败', 'error'));
+}
+
+// ── Utils ──
+function esc(s) { const d=document.createElement('div'); d.textContent=s; return d.innerHTML; }
+
+// ── Usage Tab ──
+function loadUsage() {
+  api('/admin/usage').then(d=>{
+    const g=document.getElementById('usage-stats');
+    g.innerHTML=`<div class="stat-card"><div class="label">今日请求</div><div class="value green">${esc((d.total_requests_today||0).toLocaleString())}</div></div>
+      <div class="stat-card"><div class="label">今日 Token</div><div class="value yellow">${esc((d.total_tokens_today||0).toLocaleString())}</div></div>`;
+    const pt=document.getElementById('usage-provider-table');
+    pt.innerHTML=(d.provider_keys||[]).length?d.provider_keys.map(k=>`<tr><td>${esc(k.key_id)}</td><td>${esc(k.rpm_current||0)}</td><td>${esc(k.rpm_5min_avg||0)}</td><td>${esc((k.tokens_today||0).toLocaleString())}</td><td style="color:${(k.error_rate||0)>.05?'var(--red)':'var(--green)'}">${esc(((k.error_rate||0)*100).toFixed(1))}%</td><td>${esc(k.avg_latency_ms||0)}ms</td></tr>`).join(''):'<tr><td colspan="6" class="empty">暂无数据</td></tr>';
+    const ut=document.getElementById('usage-user-table');
+    ut.innerHTML=(d.user_keys||[]).length?d.user_keys.map(k=>`<tr><td>${esc(k.key_id)}</td><td>${esc(k.rpm_current||0)}</td><td>${esc((k.tokens_today||0).toLocaleString())}</td><td style="color:${(k.error_rate||0)>.05?'var(--red)':'var(--green)'}">${esc(((k.error_rate||0)*100).toFixed(1))}%</td><td>${esc(k.avg_latency_ms||0)}ms</td></tr>`).join(''):'<tr><td colspan="5" class="empty">暂无数据</td></tr>';
+  }).catch(()=>{});
+}
+
+// ── Alerts Tab ──
+function loadAlerts() {
+  api('/admin/alerts').then(d=>{
+    const badge=document.getElementById('alert-badge');
+    if((d.active_count||0)>0){badge.style.display='inline';badge.textContent=d.active_count;}else{badge.style.display='none';}
+    const tbody=document.getElementById('alerts-table');
+    if(!d.alerts||!d.alerts.length){tbody.innerHTML='<tr><td colspan="6" class="empty">无异常告警</td></tr>';return;}
+    tbody.innerHTML=d.alerts.map((a,i)=>{
+      const sevClass=a.severity==='critical'?'var(--red)':'var(--yellow)';
+      const rule=a.rule==='rpm_spike'?'RPM 飙升':a.rule==='high_error_rate'?'高错误率':'延迟异常';
+      return `<tr>
+        <td style="font-size:.8rem">${new Date(a.detected_at+'Z').toLocaleString()}</td>
+        <td><code>${esc(a.key_id).substring(0,12)}...</code></td>
+        <td><span class="badge warn">${rule}</span></td>
+        <td style="color:${sevClass};font-weight:600">${a.severity==='critical'?'严重':'警告'}</td>
+        <td style="font-size:.82rem;max-width:300px">${esc(a.message)}</td>
+        <td><button class="btn btn-sm btn-ghost" onclick="ackAlert('${a.key_id}',${i})">确认</button></td>
+      </tr>`;
+    }).join('');
+  });
+}
+function ackAlert(keyId,idx){
+  api(`/admin/alerts/${keyId}/${idx}`,{method:'POST'}).then(()=>{loadAlerts();toast('已确认');}).catch(e=>toast('操作失败','error'));
+}
+
+// Periodic alert check (every 30s)
+let _alertPollTimer = null;
+function startAlertPoll() {
+  stopAlertPoll();
+  _alertPollTimer = setInterval(()=>{
+    if(document.getElementById('app').style.display!=='none'){
+      api('/admin/alerts').then(d=>{
+        const badge=document.getElementById('alert-badge');
+        if((d.active_count||0)>0){badge.style.display='inline';badge.textContent=d.active_count;}else{badge.style.display='none';}
+      }).catch(()=>{});
+    }
+  },30000);
+}
+function stopAlertPoll() {
+  if (_alertPollTimer) { clearInterval(_alertPollTimer); _alertPollTimer = null; }
+}
+startAlertPoll();
+
+// 页面不可见时暂停轮询
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { stopAlertPoll(); } else { startAlertPoll(); }
+});
+
+// Close modals on overlay click
+document.querySelectorAll('.modal-overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('show'); }));
+</script>
+</body>
+</html>
