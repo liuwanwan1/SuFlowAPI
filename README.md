@@ -395,7 +395,7 @@ SuFlowAPI/
 
 <div align="center">
 
-**Made with 🦀 Rust by [linruoxi666](https://github.com/linruoxi666)**
+**Made with 🦀 Rust by [Sylvara-Lin](https://github.com/Sylvara-Lin)**
 
 ⭐ 如果这个项目对你有帮助，请给个 Star！
 
