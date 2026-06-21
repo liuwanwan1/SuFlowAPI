@@ -128,6 +128,7 @@ fn default_tpm() -> u32 { 100000 }
 pub struct KeyInfo {
     pub id: String,
     pub provider: String,
+    pub base_url: Option<String>,
     pub label: String,
     pub enabled: bool,
     pub rpm_limit: u32,
@@ -268,6 +269,9 @@ pub struct UserKeyStats {
 #[derive(Debug, Serialize)]
 pub struct UserKeyInfo {
     pub id: String,
+    /// Plaintext key is returned only once when a key is created.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
     pub key_masked: String,
     pub label: String,
     pub enabled: bool,

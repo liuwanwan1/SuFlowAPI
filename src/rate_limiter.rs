@@ -41,8 +41,9 @@ impl RateLimiter {
         // 优先 Redis
         if let Some(ref redis) = self.redis {
             let key = RedisCache::rate_limit_key(client_id);
-            let (allowed, _) = redis.sliding_window_check(&key, self.max_requests, 60).await;
-            return allowed;
+            if let Some((allowed, _)) = redis.sliding_window_check(&key, self.max_requests, 60).await {
+                return allowed;
+            }
         }
 
         // 回退：本地 DashMap
@@ -70,8 +71,9 @@ impl RateLimiter {
         // 优先 Redis
         if let Some(ref redis) = self.redis {
             let key = format!("rl:ip:{}", ip);
-            let (allowed, _) = redis.sliding_window_check(&key, self.ip_max_requests, 60).await;
-            return allowed;
+            if let Some((allowed, _)) = redis.sliding_window_check(&key, self.ip_max_requests, 60).await {
+                return allowed;
+            }
         }
 
         // 回退：本地 DashMap

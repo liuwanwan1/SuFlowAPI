@@ -43,6 +43,9 @@ impl AppConfig {
             .unwrap_or_else(|_| panic!("ENCRYPTION_KEY 环境变量未设置，必须提供长度 >= 32 的加密密钥"));
 
         // 启动时校验 encryption_key
+        if encryption_key == "change-me-to-a-32-byte-encryption-key" {
+            panic!("ENCRYPTION_KEY 不能使用示例默认值，请在 .env 中设置一个强随机密钥");
+        }
         if encryption_key.len() < 32 {
             panic!("ENCRYPTION_KEY 长度不能少于 32 个字符，当前长度: {}", encryption_key.len());
         }
@@ -54,6 +57,9 @@ impl AppConfig {
             });
 
         // 校验 master_key 强度
+        if master_key == "change-me-to-a-32-byte-master-key" {
+            panic!("MASTER_KEY 不能使用示例默认值，请在 .env 中设置一个强随机密钥");
+        }
         if master_key.len() < 32 {
             panic!("MASTER_KEY 长度不能少于 32 个字符，当前长度: {}", master_key.len());
         }

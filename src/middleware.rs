@@ -50,7 +50,7 @@ pub fn check_admin(req: &HttpRequest, config: &AppConfig) -> Result<(), ErrorRes
         // 认证失败，增加失败计数
         let mut should_lock = false;
         AUTH_FAIL_MAP.entry(client_ip.clone()).and_modify(|(count, locked_until)| {
-            if now >= *locked_until {
+            if *locked_until > 0 && now >= *locked_until {
                 // 锁定已过期，重新计数
                 *count = 1;
                 *locked_until = 0;

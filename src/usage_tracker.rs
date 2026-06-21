@@ -233,11 +233,13 @@ impl UsageTracker {
     /// 将 usage_records 聚合写入 key_usage_hourly 表（每小时执行一次）
     pub async fn aggregate_hourly(&self) -> Result<u64, sqlx::Error> {
         // 聚合上一小时的记录到 key_usage_hourly
-        let result = sqlx::query_as::<_, (i64,)>(
-            "INSERT INTO key_usage_hourly (key_id, hour, model, request_count, total_tokens, error_count, avg_latency_ms)
+        let result = sqlx::query(
+            "INSERT INTO key_usage_hourly (key_id, hour, is_user_key, provider, model, request_count, total_tokens, error_count, avg_latency_ms)
              SELECT
                  key_id,
                  date_trunc('hour', timestamp) AS hour,
+                 bool_or(is_user_key) AS is_user_key,
+                 max(provider) AS provider,
                  COALESCE(model, 'unknown'),
                  COUNT(*),
                  COALESCE(SUM(tokens), 0),
@@ -255,16 +257,18 @@ impl UsageTracker {
              GROUP BY key_id, date_trunc('hour', timestamp), model
              ON CONFLICT (key_id, hour, model)
              DO UPDATE SET
+                 is_user_key = EXCLUDED.is_user_key,
+                 provider = EXCLUDED.provider,
                  request_count = EXCLUDED.request_count,
                  total_tokens = EXCLUDED.total_tokens,
                  error_count = EXCLUDED.error_count,
                  avg_latency_ms = EXCLUDED.avg_latency_ms"
-        ).fetch_one(&self.db).await?;
+        ).execute(&self.db).await?;
 
-        if result.0 > 0 {
-            tracing::info!(rows_inserted = result.0, "Hourly aggregation completed");
+        if result.rows_affected() > 0 {
+            tracing::info!(rows_inserted = result.rows_affected(), "Hourly aggregation completed");
         }
-        Ok(result.0 as u64)
+        Ok(result.rows_affected())
     }
 }
 

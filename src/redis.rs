@@ -184,12 +184,12 @@ impl RedisCache {
 
     /// 滑动窗口限速检查
     /// 返回 (allowed: bool, current_count: u32)
-    pub async fn sliding_window_check(&self, key: &str, max_requests: u32, window_secs: u64) -> (bool, u32) {
+    pub async fn sliding_window_check(&self, key: &str, max_requests: u32, window_secs: u64) -> Option<(bool, u32)> {
         let mut conn = match self.conn().await {
             Ok(c) => c,
             Err(e) => {
-                tracing::warn!(key, error = %e, "Redis sliding_window: 获取连接失败，放行请求");
-                return (true, 0);
+                tracing::warn!(key, error = %e, "Redis sliding_window: 获取连接失败，回退本地限速");
+                return None;
             }
         };
 
@@ -223,9 +223,9 @@ impl RedisCache {
             .arg(window_secs * 2)
             .query_async(&mut conn)
             .await
-            .unwrap_or((1, 0)); // Redis 不可用时放行
+            .ok()?;
 
-        (result.0 == 1, result.1 as u32)
+        Some((result.0 == 1, result.1 as u32))
     }
 
     // ── Key 命名空间 ──

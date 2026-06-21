@@ -23,7 +23,8 @@ struct KeyCounter {
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 struct CachedKey {
     key_id: String,
-    decrypted_key: String,
+    encrypted_key: String,
+    encryption_version: i16,
     base_url: Option<String>,
     rpm_limit: u32,
     tpm_limit: u32,
@@ -70,17 +71,13 @@ impl KeyPool {
              FROM provider_keys"
         ).fetch_all(&self.db).await?;
 
-        let legacy_key = self.config.encryption_key_bytes();
         let mut by_provider: std::collections::HashMap<String, Vec<CachedKey>> = std::collections::HashMap::new();
 
         for row in &rows {
-            let decrypted = match self.decrypt_provider_key(&row.key, row.encryption_version, &legacy_key) {
-                Some(k) => k,
-                None => continue, // 解密失败，跳过该 Key
-            };
             let cached = CachedKey {
                 key_id: row.id.to_string(),
-                decrypted_key: decrypted,
+                encrypted_key: row.key.clone(),
+                encryption_version: row.encryption_version,
                 base_url: row.base_url.clone(),
                 rpm_limit: row.rpm_limit as u32,
                 tpm_limit: row.tpm_limit as u32,
@@ -203,7 +200,7 @@ impl KeyPool {
 
     /// 选择最优 Key：优先从本地缓存选择，本地未命中尝试 Redis，最后查 DB
     /// 所有 Key 满载时返回 None，调用方应返回 429
-    pub async fn select_key(&self, provider: &str) -> Option<(String, String)> {
+    pub async fn select_key(&self, provider: &str) -> Option<(String, String, Option<String>)> {
         // 确保缓存中有该 Provider 的数据
         if !self.cached_keys.contains_key(provider) {
             // 尝试从 Redis 加载
@@ -230,22 +227,22 @@ impl KeyPool {
         }
 
         let now_secs = Utc::now().timestamp();
-        let mut best_key: Option<(String, String, f64)> = None;
+        let minute_start = (now_secs / 60) * 60;
+        let mut candidates: Vec<(CachedKey, f64)> = Vec::new();
 
         for ck in &enabled_keys {
             let key_id = &ck.key_id;
             let rpm_limit = ck.rpm_limit;
 
-            // 原子地获取或创建计数器并递增
+            // 原子地获取或创建计数器，仅计算利用率。真正选中后才递增。
             let util = {
                 let mut counter = self.counters.entry(key_id.clone()).or_insert(KeyCounter {
                     current_count: 0,
-                    minute_start: now_secs,
+                    minute_start,
                     rpm_limit,
                 });
 
                 // 如果跨分钟，重置计数器
-                let minute_start = (now_secs / 60) * 60;
                 if counter.minute_start != minute_start {
                     counter.minute_start = minute_start;
                     counter.current_count = 0;
@@ -257,29 +254,49 @@ impl KeyPool {
                     0.0
                 };
 
-                // 如果利用率 < 100%，原子递增并选中
                 if util < 1.0 {
-                    counter.current_count += 1;
                     util
                 } else {
                     continue
                 }
             };
 
-            // 选择利用率最低的（已解密，无需再次解密）
-            if best_key.is_none() || util < best_key.as_ref().unwrap().2 {
-                best_key = Some((key_id.clone(), ck.decrypted_key.clone(), util));
+            candidates.push((ck.clone(), util));
+        }
+
+        candidates.sort_by(|a, b| a.1.partial_cmp(&b.1).unwrap_or(std::cmp::Ordering::Equal));
+        let legacy_key = self.config.encryption_key_bytes();
+
+        for (ck, util) in candidates {
+            let decrypted_key = match self.decrypt_provider_key(&ck.encrypted_key, ck.encryption_version, &legacy_key) {
+                Some(k) => k,
+                None => continue,
+            };
+
+            let mut counter = self.counters.entry(ck.key_id.clone()).or_insert(KeyCounter {
+                current_count: 0,
+                minute_start,
+                rpm_limit: ck.rpm_limit,
+            });
+            if counter.minute_start != minute_start {
+                counter.minute_start = minute_start;
+                counter.current_count = 0;
             }
+            let current_util = if ck.rpm_limit > 0 {
+                counter.current_count as f64 / ck.rpm_limit as f64
+            } else {
+                0.0
+            };
+            if current_util >= 1.0 {
+                continue;
+            }
+            counter.current_count += 1;
+
+            info!(key_id = %ck.key_id, provider, util = format!("{:.2}", util), "Key selected via encrypted cache + in-memory counter");
+            return Some((ck.key_id, decrypted_key, ck.base_url));
         }
 
-        // 所有 Key 满载时返回 None，不再回退到 DB 查询
-        if best_key.is_none() {
-            return None;
-        }
-
-        let (key_id, key, util) = best_key.unwrap();
-        info!(key_id = %key_id, provider, util = format!("{:.2}", util), "Key selected via cache + in-memory counter");
-        Some((key_id, key))
+        None
     }
 
     /// 请求完成后递减计数器（用于请求失败时回退）
@@ -427,7 +444,7 @@ impl KeyPool {
 
     fn make_info(&self, key: &ApiKey, stats: &KeyStatsSnapshot) -> KeyInfo {
         KeyInfo {
-            id: key.id.clone(), provider: key.provider.clone(), label: key.label.clone(),
+            id: key.id.clone(), provider: key.provider.clone(), base_url: key.base_url.clone(), label: key.label.clone(),
             enabled: key.enabled, rpm_limit: key.rpm_limit, tpm_limit: key.tpm_limit,
             stats: stats.clone(),
         }

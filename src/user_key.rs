@@ -43,6 +43,7 @@ impl UserKeyPool {
         info!(user_key_id = %id, "User key created");
         // 返回包含明文 Key 的信息（仅此一次可见）
         let mut info = self.get_info(&id.to_string()).await?;
+        info.key = Some(key.clone());
         info.key_masked = mask_key(&key);
         Ok(info)
     }
@@ -388,6 +389,7 @@ impl From<UserKeyRow> for UserKey {
 fn make_info(key: &UserKey, stats: &UserKeyStatsSnapshot) -> UserKeyInfo {
     UserKeyInfo {
         id: key.id.clone(),
+        key: None,
         key_masked: mask_key(&key.key),
         label: key.label.clone(),
         enabled: key.enabled,

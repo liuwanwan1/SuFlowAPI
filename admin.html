@@ -920,7 +920,19 @@ function createUserKey() {
   };
   if (!body.label) return toast('请填写标签','error');
   api('/admin/user-keys', { method:'POST', body:JSON.stringify(body) })
-    .then(d => { closeUserKeyModal(); loadUserKeys(); toast(`用户 Key 已生成: ${d.key_masked}`); })
+    .then(d => {
+      closeUserKeyModal();
+      loadUserKeys();
+      if (d.key) {
+        if (navigator.clipboard?.writeText) {
+          navigator.clipboard.writeText(d.key).catch(() => {});
+        }
+        window.prompt('请复制用户 Key（仅显示一次）', d.key);
+        toast('用户 Key 已生成');
+      } else {
+        toast(`用户 Key 已生成: ${d.key_masked}`);
+      }
+    })
     .catch(e => toast(e.error?.message || '请求失败', 'error'));
 }
 function toggleUserKey(id, enabled) {

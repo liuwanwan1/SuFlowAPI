@@ -54,6 +54,7 @@ pub async fn chat_completions(
     }
 
     let estimated_tokens = proxy::estimate_tokens(&chat_req);
+    let reserved_tokens = estimated_tokens.min(i32::MAX as u32) as i32;
     let quota = user_key_pool.check_quota(&user_key.id, estimated_tokens).await.map_err(|e| {
         ErrorResponse::from_db(e, "check_quota")
     })?;
@@ -64,10 +65,14 @@ pub async fn chat_completions(
         ));
     }
 
-    let (provider_key_id, provider_key) = pool.select_key(&provider).await.ok_or_else(|| {
-        // 不暴露具体 provider 名称，防止攻击者枚举已配置的 Provider
-        ErrorResponse::new("No available keys for the requested provider", "no_keys")
-    })?;
+    let (provider_key_id, provider_key, base_url_override) = match pool.select_key(&provider).await {
+        Some(selected) => selected,
+        None => {
+            user_key_pool.incr_quota_usage(&user_key.id, -reserved_tokens).await;
+            // 不暴露具体 provider 名称，防止攻击者枚举已配置的 Provider
+            return Err(ErrorResponse::new("No available keys for the requested provider", "no_keys"));
+        }
+    };
 
     info!(user_key_id = %user_key.id, provider_key_id = %provider_key_id, provider, model = %chat_req.model, stream = chat_req.stream, "Chat request");
 
@@ -76,7 +81,14 @@ pub async fn chat_completions(
         let stream_done = Arc::new(AtomicBool::new(false));
         let stream_done_clone = stream_done.clone();
 
-        let (byte_stream, usage_holder) = proxy::proxy_chat_stream(&http_client, &chat_req, &provider_key, None, Some(stream_done)).await?;
+        let (byte_stream, usage_holder) = match proxy::proxy_chat_stream(&http_client, &chat_req, &provider_key, base_url_override, Some(stream_done)).await {
+            Ok(result) => result,
+            Err(e) => {
+                user_key_pool.incr_quota_usage(&user_key.id, -reserved_tokens).await;
+                pool.release_key(&provider_key_id);
+                return Err(e);
+            }
+        };
 
         // 流式场景：先记录估算用量（仅 prompt_tokens），流结束后异步更新为实际用量
         let estimated_usage = usage_holder.lock().await.clone();
@@ -88,10 +100,12 @@ pub async fn chat_completions(
 
         // 启动后台任务，轮询等待流完成后用实际 usage 补录差额（可正可负）
         let tracker = usage_tracker.into_inner();
+        let quota_pool = user_key_pool.into_inner();
         let user_key_id = user_key.id.clone();
         let user_key_label = user_key.label.clone();
         let model = chat_req.model.clone();
         let initial_recorded = initial_tokens;
+        let quota_reserved = reserved_tokens as i64;
         tokio::spawn(async move {
             // 轮询等待流完成，最多 300 秒（600 次 × 500ms）
             for _ in 0..600 {
@@ -103,6 +117,7 @@ pub async fn chat_completions(
             let final_usage = usage_holder.lock().await.clone();
             // 差值可正可负：实际用量 > 估算则补扣，实际用量 < 估算则退还
             let diff = final_usage.total_tokens as i64 - initial_recorded as i64;
+            let quota_diff = final_usage.total_tokens as i64 - quota_reserved;
             if diff != 0 {
                 if let Err(e) = tracker.record(&user_key_id, true, &user_key_label, &provider, &model, diff as i32, 0, false, None).await {
                     warn!(error = %e, user_key_id = %user_key_id, "流式用量补录失败");
@@ -111,11 +126,22 @@ pub async fn chat_completions(
                     warn!(error = %e, provider_key_id = %provider_key_id, "流式用量补录失败");
                 }
             }
+            if quota_diff != 0 {
+                let quota_adjust = quota_diff.clamp(i32::MIN as i64, i32::MAX as i64) as i32;
+                quota_pool.incr_quota_usage(&user_key_id, quota_adjust).await;
+            }
         });
 
         Ok(HttpResponse::Ok().content_type("text/event-stream").insert_header(("Cache-Control", "no-cache")).insert_header(("Connection", "keep-alive")).streaming(byte_stream))
     } else {
-        let (response_body, usage) = proxy::proxy_chat(&http_client, &chat_req, &provider_key, None).await?;
+        let (response_body, usage) = match proxy::proxy_chat(&http_client, &chat_req, &provider_key, base_url_override).await {
+            Ok(result) => result,
+            Err(e) => {
+                user_key_pool.incr_quota_usage(&user_key.id, -reserved_tokens).await;
+                pool.release_key(&provider_key_id);
+                return Err(e);
+            }
+        };
         let actual_tokens = usage.total_tokens.max(estimated_tokens);
         let elapsed = t0.elapsed();
         let _ = usage_tracker.record(&user_key.id, true, &user_key.label, &provider, &chat_req.model, actual_tokens as i32, elapsed.as_millis() as i64, false, None).await;
